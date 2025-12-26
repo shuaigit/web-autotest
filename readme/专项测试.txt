@@ -1,0 +1,67 @@
+专项测试,利用晚上的机器。
+    1.CPU loadling+ITP 限带宽(逐步动态带宽)
+    测试在压力场景下是否会卡死,帧率可能会存在掉帧, 甚至可能会掉到接近0
+    但是不限制带宽后可以逐步恢复到正常帧率
+    2.AIISP SDR <--> TISP HDR的切换专项测试
+    先晚上专项测AIISP SDR <--> TISP HDR
+  
+1.CPU loadling+ITP 限带宽
+ /opt/bin/FRTDemo/run.sh -p 0 -s 18 -n 8
+ cat /proc/ax_proc/vin/attr
+ watch -n1 cat /proc/ax_proc/vin/statistics
+
+ mkdir -p  /opt/mount
+ /soc/scripts/nfs_load.sh -i
+ mount -t nfs -o nolock 10.126.12.203:/data/user_home/t-yangyan /opt/mount
+ cp /opt/mount/ax615/mount/lookbusy /opt
+ cd /opt
+ ./lookbusy -c 85 -r curve&
+ insmod /soc/ko/ax_bw_limiter.ko
+ # 获取各个module的ID获取各个module的ID
+ cat /proc/ax_proc/bw_limit/register
+ # 注册module,如下注册flash_data,生成flash_data节点
+ # 第一个参数0为ID号,第二个参数1为使能flag(isp_itp : 7)
+ echo 7 1 > /proc/ax_proc/bw_limit/register
+ # 命令设置限制带宽值MB/S
+ # 使用echo 命令来分别设置不同的带宽限制值，最小带宽限制为4MB/s
+ echo 200 > /proc/ax_proc/bw_limit/isp_itp/limiter_val_rd    
+ echo 200 > /proc/ax_proc/bw_limit/isp_itp/limiter_val_wr 
+ cat /proc/ax_proc/vin/attr
+ watch -n1 cat /proc/ax_proc/vin/statistics
+
+ echo 800 > /proc/ax_proc/bw_limit/isp_itp/limiter_val_rd    
+ echo 800 > /proc/ax_proc/bw_limit/isp_itp/limiter_val_wr 
+ cat /proc/ax_proc/vin/attr
+ watch -n1 cat /proc/ax_proc/vin/statistics
+
+2.AIISP SDR <--> TISP HDR
+
+  cd ../AX615_SDK_V0.14.0_20251021104947_NO907/
+  cd app/demo/FRTDemo/
+  vi ../../component/sensor/SC438HAI.cpp
+  修改 InitPipeAttr() 下
+  if (IS_SNS_LINEAR_MODE(tPipeAttr.eSnsMode))下添加
+  tPipeAttr.bAiIspEnable = AX_TRUE;
+  else if (tPipeAttr.eSnsMode < AX_SNS_HDR_MODE_MAX)下添加
+  tPipeAttr.bAiIspEnable = AX_FALSE;
+  make p=AX615_nand
+  cp ../../../msp/out/arm_uclibc/bin/FRTDemo/frtdemo ../../../../download/
+  板端执行:
+  insmod /soc/ko/sdhci-axera.ko
+  /soc/scripts/sd_load.sh
+  mount /dev/mmcblk0p1 /mnt/
+  /etc/init.d/logservice restart
+  cd /opt/bin/FRTDemo/
+  cp frtdemo frtdemo_bk
+  mkdir -p  /opt/mount
+  /soc/scripts/nfs_load.sh -i
+  mount -t nfs -o nolock 10.126.12.203:/data/user_home/t-yangyan /opt/mount
+  cp /opt/mount/ax615/download/frtdemo ./
+  cp /opt/mount/ax615/mount/cat_osmem.sh /opt/
+  vi /opt/bin/FRTDemo/config/ipc/sensor/sc438hai.json
+  aiisp置2
+  /opt/bin/FRTDemo/run.sh -p 0 -s 18 -n 1
+  获取ip,并修改到ip.py中的IP
+  python frtdemo_ax615.py 进行sdr/hdr切换
+  cat /proc/ax_proc/vin/attr
+  watch -n1 cat /proc/ax_proc/vin/statistics

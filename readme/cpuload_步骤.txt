@@ -1,0 +1,35 @@
+关闭看门狗:
+ax_lookat 0x23400e4 -s 0
+
+1.mount 到sdk上:
+insmod /soc/ko/sdhci-axera.ko
+/soc/scripts/sd_load.sh
+mount /dev/mmcblk0p1 /mnt/
+
+2.修改syslog路径
+vi /etc/logservice.conf
+LOG_SERVICE_path = /opt/data 改为 /mnt
+LOG_SERVICE_filesizemax = 32 改为 200
+LOG_SERVICE_volume = 256 改为 30000
+执行命令使生效: /etc/init.d/logservice restart
+
+3.拷贝lookbusy到板端
+
+4.执行lookbusy 
+cd /opt
+./lookbusy -c 85 -r curve&
+
+5.telnet执行：
+拷贝 cat proc脚本到板端
+执行脚本：
+/opt/cat_osmem.sh 
+
+6.执行FRTDemo
+echo "trace on" > /proc/ax_proc/syncagent
+/opt/bin/FRTDemo/run.sh -p 0 -s 16 -n 21
+
+7.另开一个telnet执行：
+执行限带宽200-800切换：
+/opt/cpuload.sh
+
+
